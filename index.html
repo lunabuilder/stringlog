@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StringLog - 온체인 연습 인증</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f0f14;
+    color: #eaeaea;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+  }
+  .card {
+    background: #1a1a22;
+    border: 1px solid #2a2a35;
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 480px;
+    width: 100%;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+  }
+  .sub {
+    color: #9a9aa5;
+    font-size: 14px;
+    margin-bottom: 28px;
+  }
+  .step {
+    background: #22222c;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .step-label {
+    font-size: 12px;
+    color: #7a7a88;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+  button {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #6c5ce7;
+    color: white;
+    transition: opacity 0.15s;
+  }
+  button:hover { opacity: 0.9; }
+  button:disabled {
+    background: #3a3a45;
+    color: #7a7a88;
+    cursor: not-allowed;
+  }
+  .analysis {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 14px;
+  }
+  .analysis div {
+    background: #16161d;
+    padding: 8px 12px;
+    border-radius: 8px;
+  }
+  .analysis span { color: #7a7a88; display: block; font-size: 11px; }
+  .status {
+    margin-top: 16px;
+    font-size: 13px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    word-break: break-all;
+  }
+  .status.info { background: #1e2a3a; color: #7fb3ff; }
+  .status.success { background: #1e3a2a; color: #7fffa0; }
+  .status.error { background: #3a1e1e; color: #ff7f7f; }
+  .wallet-addr {
+    font-size: 12px;
+    color: #7a7a88;
+    margin-top: 6px;
+    word-break: break-all;
+  }
+  .track-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .track-card {
+    background: #16161d;
+    border: 2px solid #2a2a35;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    transition: all 0.2s ease;
+  }
+  .track-card.selected {
+    border: 2px solid #6c5ce7;
+    background: #1f1a3a;
+  }
+  .track-card.dimmed {
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+  .track-card.needs-attention {
+    border-color: #ffb84d;
+    animation: shake 0.3s ease;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  .track-card.disabled {
+    border: 1px solid #2a2a35;
+    opacity: 0.7;
+  }
+  .track-badge {
+    display: inline-block;
+    background: #2a2a35;
+    color: #9a9aa5;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+  }
+  .track-badge.accent {
+    background: #2d2860;
+    color: #b3a6ff;
+  }
+  .track-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .track-desc {
+    font-size: 11px;
+    color: #9a9aa5;
+    margin-bottom: 10px;
+    line-height: 1.4;
+    min-height: 30px;
+  }
+  .track-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 12px;
+    font-size: 11px;
+    color: #c5c5cc;
+    line-height: 1.8;
+    min-height: 58px;
+  }
+  .track-extra-slot {
+    min-height: 42px;
+    margin-bottom: 10px;
+  }
+  .track-card button {
+    padding: 10px;
+    font-size: 13px;
+    margin-top: auto;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>🎸 StringLog</h1>
+  <div class="sub">연습 기록을 온체인 인증 배지로 남기기 (GIWA Testnet)</div>
+
+  <!-- Step 1: 지갑 연결 -->
+  <div class="step">
+    <div class="step-label">Step 1 · 지갑 연결</div>
+    <button id="connectBtn">지갑 연결하기</button>
+    <div id="walletAddr" class="wallet-addr"></div>
+  </div>
+
+  <!-- Step 2: 트랙 선택 -->
+  <div class="step">
+    <div class="step-label">Step 2 · 이 연주는 어디에 쓰일까요?</div>
+    <div class="track-grid">
+      <div class="track-card" id="trackA">
+        <span class="track-badge accent">추천</span>
+        <div class="track-title">🎙️ 트랙 A · AI 작곡용</div>
+        <div class="track-desc">Suno, Udio 같은 AI 작곡 기업에 공급</div>
+        <ul class="track-list">
+          <li>✅ 스마트폰 마이크 녹음 가능</li>
+          <li>✅ 까다로운 조건 없이 바로 시작</li>
+        </ul>
+        <div class="track-extra-slot"></div>
+        <button id="selectTrackA">이 트랙 선택</button>
+      </div>
+      <div class="track-card" id="trackB">
+        <span class="track-badge">고급</span>
+        <div class="track-title">🔌 트랙 B · 가상악기용</div>
+        <div class="track-desc">Neural DSP 같은 가상악기 기업에 공급</div>
+        <ul class="track-list">
+          <li>✅ 오디오 인터페이스 DI 녹음 필수</li>
+          <li>✅ 엄격한 품질 게이트 적용</li>
+        </ul>
+        <label class="track-extra-slot" style="display:flex; align-items:flex-start; gap:6px; font-size:11px; color:#c5c5cc; line-height:1.4;">
+          <input type="checkbox" id="diConfirmCheckbox" style="margin-top:2px; flex-shrink:0;" />
+          <span>이 녹음은 오디오 인터페이스로 다이렉트 녹음(DI)했습니다</span>
+        </label>
+        <button id="selectTrackB">이 트랙 선택</button>
+      </div>
+    </div>
+    <div id="selectedTrackInfo" class="wallet-addr"></div>
+  </div>
+
+  <!-- Step 3: 업로드 & 분석 -->
+  <div class="step">
+    <div class="step-label">Step 3 · 연주 업로드 (실제 분석)</div>
+    <input type="file" id="audioFile" accept="audio/*" style="display:none;" />
+    <button id="uploadBtn" disabled>🎵 연주 파일 선택</button>
+    <div id="analyzing" style="display:none; font-size:13px; color:#7a7a88; margin-top:8px;">
+      분석 중... 잠시만 기다려주세요
+    </div>
+    <div id="qualityGate" style="display:none; margin-top:10px; font-size:13px; padding:10px 12px; border-radius:8px;"></div>
+    <div id="analysis" class="analysis" style="display:none;">
+      <div><span>BPM (자동 분석, 추정치)</span><span id="bpmResult">-</span></div>
+      <div><span>재생 길이</span><span id="durationResult">-</span></div>
+      <div><span>Key (추정)</span><span id="keyResult">-</span></div>
+      <div><span>리듬 안정도</span><span id="stabilityResult">-</span></div>
+      <div style="grid-column: span 2; font-size:11px; color:#7a7a88;">※ 스타일 분류는 학습된 AI 모델이 필요해 정식 버전에서 제공 예정</div>
+    </div>
+    <div id="tapTempoBox" style="display:none; margin-top:10px;">
+      <div style="font-size:12px; color:#7a7a88; margin-bottom:6px;">자동 분석 BPM이 실제와 다른가요? 곡의 박자에 맞춰 아래 버튼을 4번 이상 눌러 직접 측정할 수 있습니다.</div>
+      <button id="tapBtn" type="button" style="background:#2a2a35;">🥁 탭 템포로 보정 (여기를 박자에 맞춰 클릭)</button>
+      <div id="tapResult" style="font-size:12px; color:#9a9aa5; margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Step 4: 배지 발행 -->
+  <div class="step">
+    <div class="step-label">Step 4 · 온체인 인증 배지 발행</div>
+    <button id="mintBtn" disabled>배지 발행하기</button>
+  </div>
+
+  <div id="statusBox"></div>
+</div>
+
+<script>
+  // ============================================
+  // ⚠️ 컨트랙트 배포 후 아래 두 값을 채워주세요
+  // ============================================
+  const CONTRACT_ADDRESS = "0xc0f19a222538f809a695758B73331dc813404430"; // GIWA Sepolia 배포 완료
+  const CONTRACT_ABI = [
+    "function mintBadge(string memory recordURI) public returns (uint256)"
+  ];
+  const GIWA_CHAIN_ID_HEX = "0x164ce"; // 91342 (16진수, 정정됨)
+  const GIWA_RPC = "https://sepolia-rpc.giwa.io";
+
+  let provider, signer, contract, userAddress;
+
+  const connectBtn = document.getElementById('connectBtn');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const mintBtn = document.getElementById('mintBtn');
+  const analysisBox = document.getElementById('analysis');
+  const walletAddrBox = document.getElementById('walletAddr');
+  const statusBox = document.getElementById('statusBox');
+
+  function showStatus(msg, type = 'info') {
+    statusBox.innerHTML = `<div class="status ${type}">${msg}</div>`;
+  }
+
+  // Step 1: 지갑 연결
+  connectBtn.addEventListener('click', async () => {
+    if (!window.ethereum) {
+      showStatus('메타마스크가 설치되어 있지 않습니다.', 'error');
+      return;
+    }
+    try {
+      // GIWA Sepolia 네트워크로 전환 시도 (없으면 추가)
+      try {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: GIWA_CHAIN_ID_HEX }],
+        });
+      } catch (switchError) {
+        if (switchError.code === 4902) {
+          await window.ethereum.request({
+            method: 'wallet_addEthereumChain',
+            params: [{
+              chainId: GIWA_CHAIN_ID_HEX,
+              chainName: 'Giwa Sepolia',
+              rpcUrls: [GIWA_RPC],
+              nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+              blockExplorerUrls: ['https://sepolia-explorer.giwa.io'],
+            }],
+          });
+        } else {
+          throw switchError;
+        }
+      }
+
+      await window.ethereum.request({ method: 'eth_requestAccounts' });
+      provider = new ethers.providers.Web3Provider(window.ethereum);
+      signer = provider.getSigner();
+      userAddress = await signer.getAddress();
+
+      contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+      walletAddrBox.textContent = `연결됨: ${userAddress}`;
+      connectBtn.textContent = '✅ 지갑 연결됨';
+      connectBtn.disabled = true;
+      walletConnected = true;
+      updateUploadAvailability();
+      showStatus('지갑이 연결되었습니다. 다음 단계로 진행하세요.', 'success');
+    } catch (err) {
+      console.error(err);
+      showStatus('지갑 연결 실패: ' + err.message, 'error');
+    }
+  });
+
+  // Step 2: 실제 파일 업로드 + 실제 BPM 분석 (Web Audio API, 서버/AI API 불필요)
+  const audioFileInput = document.getElementById('audioFile');
+  const analyzingBox = document.getElementById('analyzing');
+  const qualityGateBox = document.getElementById('qualityGate');
+  const bpmResultEl = document.getElementById('bpmResult');
+  const durationResultEl = document.getElementById('durationResult');
+  const keyResultEl = document.getElementById('keyResult');
+  const stabilityResultEl = document.getElementById('stabilityResult');
+  const selectedTrackInfoEl = document.getElementById('selectedTrackInfo');
+  const trackACard = document.getElementById('trackA');
+  let lastAnalysis = null; // { bpm, duration, fileName }
+  let selectedTrack = null; // 'A' | 'B'
+  let qualityPassed = false;
+
+  let walletConnected = false;
+
+  function updateUploadAvailability() {
+    uploadBtn.disabled = !(walletConnected && selectedTrack);
+  }
+
+  const trackBCard = document.getElementById('trackB');
+  function toggleVisual(track) {
+    if (track === 'A') {
+      trackACard.classList.add('selected');
+      trackACard.classList.remove('dimmed');
+      trackBCard.classList.remove('selected');
+      trackBCard.classList.add('dimmed');
+    } else {
+      trackBCard.classList.add('selected');
+      trackBCard.classList.remove('dimmed');
+      trackACard.classList.remove('selected');
+      trackACard.classList.add('dimmed');
+    }
+  }
+
+  // 카드 어디를 클릭해도 시각적 미리보기(하이라이트/흑백)는 즉시 적용
+  trackACard.style.cursor = 'pointer';
+  trackACard.addEventListener('click', () => toggleVisual('A'));
+  trackBCard.style.cursor = 'pointer';
+  trackBCard.addEventListener('click', () => toggleVisual('B'));
+
+  // "이 트랙 선택" 버튼을 눌러야 실제로 확정(트랙B는 체크박스 검증 포함)
+  document.getElementById('selectTrackA').addEventListener('click', () => {
+    selectedTrack = 'A';
+    selectedTrackInfoEl.textContent = '선택됨: 트랙 A (AI 작곡용)';
+    updateUploadAvailability();
+  });
+
+  document.getElementById('selectTrackB').addEventListener('click', () => {
+    const diCheckbox = document.getElementById('diConfirmCheckbox');
+    if (!diCheckbox.checked) {
+      selectedTrackInfoEl.textContent = '⚠️ 아래 체크박스에 동의해야 트랙 B를 선택할 수 있습니다.';
+      trackBCard.classList.add('needs-attention');
+      diCheckbox.style.outline = '2px solid #ffb84d';
+      setTimeout(() => {
+        trackBCard.classList.remove('needs-attention');
+        diCheckbox.style.outline = '';
+      }, 900);
+      return;
+    }
+    selectedTrack = 'B';
+    selectedTrackInfoEl.textContent = '선택됨: 트랙 B (가상악기용) · DI 녹음 확인됨';
+    updateUploadAvailability();
+  });
+
+  uploadBtn.addEventListener('click', () => {
+    audioFileInput.click();
+  });
+
+  audioFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    analysisBox.style.display = 'none';
+    analyzingBox.style.display = 'block';
+    uploadBtn.disabled = true;
+    showStatus('오디오 파일을 분석하는 중입니다...', 'info');
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+
+      // 트랙 A/B 최소 품질 게이트: 노이즈/클리핑 체크 (순수 신호처리, AI 불필요)
+      const quality = checkAudioQuality(audioBuffer, selectedTrack);
+      qualityPassed = quality.pass;
+      qualityGateBox.style.display = 'block';
+      qualityGateBox.style.background = '#1e2a3a';
+      qualityGateBox.style.color = '#7fb3ff';
+      qualityGateBox.innerHTML = quality.pass
+        ? `✅ 녹음 상태가 양호해 보입니다<div style="font-size:10px; color:#5a7a9a; margin-top:4px;">(참고용 자동 측정 · 잡음 적음 · 찌그러짐 적음)</div>`
+        : `ℹ️ 녹음 상태를 참고해주세요 — 디스토션 같은 의도된 사운드는 자동 측정이 부정확할 수 있어요<div style="font-size:10px; color:#5a7a9a; margin-top:4px;">(참고용 자동 측정 · 잡음 또는 찌그러짐이 다소 감지됨)</div>`;
+
+      const { intervals } = detectBeatIntervals(audioBuffer); // 리듬 안정도 계산용 (보조 지표)
+
+      let bpm;
+      let bpmMeta = '';
+      try {
+        const { analyze } = await import('https://cdn.jsdelivr.net/npm/web-audio-beat-detector@8/+esm');
+        bpm = await analyze(audioBuffer); // 검증된 오픈소스 라이브러리로 실제 BPM 분석
+      } catch (bpmErr) {
+        console.error('BPM 라이브러리 분석 실패, 자체 알고리즘으로 대체:', bpmErr);
+        const fallback = detectBeatIntervals(audioBuffer);
+        bpm = fallback.bpm;
+        bpmMeta = ' (보조 알고리즘)';
+      }
+
+      const key = detectKey(audioBuffer);
+      const stability = calcRhythmStability(intervals);
+      const duration = audioBuffer.duration.toFixed(1) + '초';
+
+      lastAnalysis = {
+        bpm: bpm ? Number(bpm).toFixed(0) : '측정 실패',
+        bpmSource: 'auto',
+        bpmMeta,
+        duration,
+        key: key || '측정 실패',
+        stability: stability !== null ? stability + '점' : '측정 실패',
+        fileName: file.name,
+        track: selectedTrack,
+        qualityPass: quality.pass,
+        snrDb: quality.snrDb
+      };
+
+      bpmResultEl.textContent = lastAnalysis.bpm;
+      bpmResultEl.title = 'BPM은 자동 분석 추정치입니다. 오차가 있을 수 있으며, 아래 탭 템포로 직접 보정할 수 있습니다.';
+      durationResultEl.textContent = duration;
+      keyResultEl.textContent = lastAnalysis.key;
+      stabilityResultEl.textContent = lastAnalysis.stability;
+
+      analyzingBox.style.display = 'none';
+      analysisBox.style.display = 'grid';
+      document.getElementById('tapTempoBox').style.display = 'block';
+      uploadBtn.textContent = '✅ ' + file.name;
+      uploadBtn.disabled = false;
+      mintBtn.disabled = false;
+      showStatus('분석 완료. 배지를 발행할 수 있습니다.', 'success');
+    } catch (err) {
+      console.error(err);
+      analyzingBox.style.display = 'none';
+      uploadBtn.disabled = false;
+      showStatus('오디오 분석 실패: ' + err.message, 'error');
+    }
+  });
+
+  // 탭 템포 보정: 자동 분석이 틀렸을 때 유저가 직접 박자에 맞춰 클릭 → 실측 BPM 계산
+  // (하드코딩이 아니라 유저의 실시간 입력을 그대로 측정하는 방식)
+  const tapBtn = document.getElementById('tapBtn');
+  const tapResultEl = document.getElementById('tapResult');
+  let tapTimestamps = [];
+
+  tapBtn.addEventListener('click', () => {
+    const now = performance.now();
+    tapTimestamps.push(now);
+    // 2초 이상 텀이 생기면 새로 측정 시작 (리셋)
+    if (tapTimestamps.length > 1 && now - tapTimestamps[tapTimestamps.length - 2] > 2000) {
+      tapTimestamps = [now];
+    }
+
+    if (tapTimestamps.length < 4) {
+      tapResultEl.textContent = `${tapTimestamps.length}회 클릭됨 (최소 4회 필요)`;
+      return;
+    }
+
+    const intervals = [];
+    for (let i = 1; i < tapTimestamps.length; i++) {
+      intervals.push(tapTimestamps[i] - tapTimestamps[i - 1]);
+    }
+    const avgIntervalMs = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    const tappedBpm = Math.round(60000 / avgIntervalMs);
+
+    tapResultEl.textContent = `탭 측정 BPM: ${tappedBpm} — 적용하려면 아래 버튼을 누르세요`;
+
+    if (!document.getElementById('applyTapBtn')) {
+      const applyBtn = document.createElement('button');
+      applyBtn.id = 'applyTapBtn';
+      applyBtn.textContent = `이 값(${tappedBpm} BPM)으로 적용`;
+      applyBtn.style.marginTop = '8px';
+      applyBtn.type = 'button';
+      applyBtn.onclick = () => {
+        if (lastAnalysis) {
+          lastAnalysis.bpm = tappedBpm;
+          lastAnalysis.bpmSource = 'tap-corrected';
+          bpmResultEl.textContent = tappedBpm + ' (탭 보정)';
+          tapResultEl.textContent = `✅ ${tappedBpm} BPM으로 보정 완료`;
+          applyBtn.remove();
+        }
+      };
+      document.getElementById('tapTempoBox').appendChild(applyBtn);
+    } else {
+      document.getElementById('applyTapBtn').textContent = `이 값(${tappedBpm} BPM)으로 적용`;
+    }
+  });
+
+  // 음질 체크: 클리핑(찌그러짐) 비율 + 대략적인 SNR 추정
+  // 순수 신호처리(DSP)만 사용, AI 모델 불필요
+  // 트랙 B(가상악기용)는 트랙 A(AI 작곡용)보다 훨씬 엄격한 기준 적용
+  function checkAudioQuality(audioBuffer, track) {
+    const channelData = audioBuffer.getChannelData(0);
+    const sampleRate = audioBuffer.sampleRate;
+
+    // 1) 클리핑 감지: "연속으로 거의 동일한 값이 이어지는 평평한 구간(플래토)"만 진짜 클리핑으로 판정
+    // 단순히 소리가 큰 것(디스토션/오버드라이브 톤 등 의도된 찌그러짐)과 구분하기 위함
+    // 진짜 디지털 클리핑은 신호가 최대치에서 완전히 잘려 여러 샘플이 동일값으로 이어짐
+    let clippedSampleCount = 0;
+    let plateauLength = 0;
+    for (let i = 1; i < channelData.length; i++) {
+      const isNearCeiling = Math.abs(channelData[i]) > 0.98;
+      const isFlat = Math.abs(channelData[i] - channelData[i - 1]) < 0.001;
+      if (isNearCeiling && isFlat) {
+        plateauLength++;
+        if (plateauLength >= 3) clippedSampleCount++; // 3개 이상 연속 평평해야 진짜 클리핑으로 인정
+      } else {
+        plateauLength = 0;
+      }
+    }
+    const clippingPct = ((clippedSampleCount / channelData.length) * 100).toFixed(2);
+
+    // 2) SNR 추정: 프레임별 RMS를 구해, 가장 조용한 10%를 노이즈 바닥으로 간주
+    const frameSize = Math.floor(sampleRate * 0.05); // 50ms 프레임
+    const frameRms = [];
+    for (let start = 0; start + frameSize < channelData.length; start += frameSize) {
+      let sumSq = 0;
+      for (let i = start; i < start + frameSize; i++) sumSq += channelData[i] * channelData[i];
+      frameRms.push(Math.sqrt(sumSq / frameSize));
+    }
+    frameRms.sort((a, b) => a - b);
+    const noiseFloor = frameRms.slice(0, Math.max(1, Math.floor(frameRms.length * 0.1)))
+      .reduce((a, b) => a + b, 0) / Math.max(1, Math.floor(frameRms.length * 0.1));
+    const signalLevel = frameRms.slice(-Math.max(1, Math.floor(frameRms.length * 0.3)))
+      .reduce((a, b) => a + b, 0) / Math.max(1, Math.floor(frameRms.length * 0.3));
+    const snrDb = noiseFloor > 0 ? (20 * Math.log10(signalLevel / noiseFloor)).toFixed(1) : '99.0';
+
+    // 판정 기준: 트랙별 차등 적용
+    // 트랙 A(AI 작곡용): 클리핑 1% 미만, SNR 10dB 이상
+    // 트랙 B(가상악기용): 클리핑 0.1% 미만, SNR 20dB 이상 — 훨씬 엄격
+    const thresholds = track === 'B'
+      ? { clipping: 0.1, snr: 20 }
+      : { clipping: 1, snr: 10 };
+    const pass = Number(clippingPct) < thresholds.clipping && Number(snrDb) >= thresholds.snr;
+
+    return { pass, clippingPct, snrDb, thresholds };
+  }
+
+  // 실제 BPM(박자) 검출 알고리즘
+  // 방식: 저음역대(비트가 실리는 대역)를 필터링 → 에너지 피크 검출 → 피크 간격 히스토그램으로 BPM 추정
+  // 서버나 외부 AI를 쓰지 않고 브라우저 안에서 100% 실제로 계산됩니다.
+  // 보조 지표(리듬 안정도)용 비트 간격 추출. BPM 대표값은 검증된 라이브러리가 담당.
+  function detectBeatIntervals(audioBuffer) {
+    const sampleRate = audioBuffer.sampleRate;
+    const channelData = audioBuffer.getChannelData(0);
+
+    // 1) 저역대 강조를 위한 간단한 이동평균 저역통과 필터
+    const filtered = new Float32Array(channelData.length);
+    const windowSize = Math.floor(sampleRate / 100); // 대략 10ms 윈도우
+    let sum = 0;
+    for (let i = 0; i < channelData.length; i++) {
+      sum += channelData[i];
+      if (i >= windowSize) sum -= channelData[i - windowSize];
+      filtered[i] = sum / windowSize;
+    }
+
+    // 2) 에너지(진폭 제곱) 계산 후, 일정 구간마다 피크 검출
+    const peakIntervals = [];
+    let lastPeakIndex = -1;
+    const minGap = Math.floor(sampleRate * 0.25); // 최소 0.25초 간격 (최대 240 BPM 제한)
+    let threshold = 0;
+
+    for (let i = 1; i < filtered.length - 1; i++) {
+      const energy = filtered[i] * filtered[i];
+      threshold = threshold * 0.999 + energy * 0.001; // 적응형 임계값
+
+      const isPeak = energy > threshold * 1.5 &&
+                      Math.abs(filtered[i]) > Math.abs(filtered[i - 1]) &&
+                      Math.abs(filtered[i]) > Math.abs(filtered[i + 1]);
+
+      if (isPeak && (lastPeakIndex === -1 || i - lastPeakIndex > minGap)) {
+        if (lastPeakIndex !== -1) {
+          peakIntervals.push(i - lastPeakIndex);
+        }
+        lastPeakIndex = i;
+      }
+    }
+
+    if (peakIntervals.length < 2) return { bpm: null, intervals: [] };
+
+    // 3) 간격들을 BPM으로 환산 후 가장 빈번한 값(최빈값) 추정
+    const bpmCandidates = peakIntervals
+      .map(interval => 60 / (interval / sampleRate))
+      .filter(bpm => bpm >= 40 && bpm <= 220);
+
+    if (bpmCandidates.length === 0) return { bpm: null, intervals: peakIntervals };
+
+    // 히스토그램(반올림 기준)으로 최빈 BPM 찾기
+    const histogram = {};
+    bpmCandidates.forEach(bpm => {
+      const bucket = Math.round(bpm / 2) * 2; // 2 단위로 묶음
+      histogram[bucket] = (histogram[bucket] || 0) + 1;
+    });
+
+    let bestBpm = bpmCandidates[0];
+    let bestCount = 0;
+    for (const [bucket, count] of Object.entries(histogram)) {
+      if (count > bestCount) {
+        bestCount = count;
+        bestBpm = Number(bucket);
+      }
+    }
+
+    return { bpm: bestBpm, intervals: peakIntervals };
+  }
+
+  // 리듬 안정도: 피크 간격들의 변동계수(CV)가 낮을수록(=박자가 일정할수록) 높은 점수
+  function calcRhythmStability(intervals) {
+    if (!intervals || intervals.length < 3) return null;
+    const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    const variance = intervals.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0) / intervals.length;
+    const stdDev = Math.sqrt(variance);
+    const cv = stdDev / mean; // 변동계수: 작을수록 안정적
+    const score = Math.max(0, Math.min(100, Math.round(100 * (1 - cv))));
+    return score;
+  }
+
+  // Key(음정) 추정: Goertzel 알고리즘으로 12개 음(피치클래스) 에너지를 구하고
+  // Krumhansl-Schmuckler 프로파일과 상관관계를 비교해 가장 가까운 조성(key)을 찾음
+  function detectKey(audioBuffer) {
+    const sampleRate = audioBuffer.sampleRate;
+    const channelData = audioBuffer.getChannelData(0);
+    const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const baseFreqs = [261.63, 277.18, 293.66, 311.13, 329.63, 349.23, 370.0, 392.0, 415.3, 440.0, 466.16, 493.88]; // C4~B4
+
+    const windowSize = 4096;
+    const hop = 8192;
+    const chroma = new Array(12).fill(0);
+
+    function goertzel(samples, targetFreq, sr) {
+      const k = Math.round((samples.length * targetFreq) / sr);
+      const w = (2 * Math.PI * k) / samples.length;
+      const cosine = Math.cos(w);
+      const coeff = 2 * cosine;
+      let q0 = 0, q1 = 0, q2 = 0;
+      for (let i = 0; i < samples.length; i++) {
+        q0 = coeff * q1 - q2 + samples[i];
+        q2 = q1;
+        q1 = q0;
+      }
+      return Math.sqrt(q1 * q1 + q2 * q2 - q1 * q2 * coeff);
+    }
+
+    for (let start = 0; start + windowSize < channelData.length; start += hop) {
+      const window = channelData.subarray(start, start + windowSize);
+      for (let note = 0; note < 12; note++) {
+        // 2~5 옥타브에 걸쳐 에너지를 합산 (기타 음역대 커버)
+        for (let octave = -2; octave <= 1; octave++) {
+          const freq = baseFreqs[note] * Math.pow(2, octave);
+          chroma[note] += goertzel(window, freq, sampleRate);
+        }
+      }
+    }
+
+    // 정규화
+    const maxVal = Math.max(...chroma) || 1;
+    const norm = chroma.map(v => v / maxVal);
+
+    // Krumhansl-Schmuckler 메이저/마이너 프로파일
+    const majorProfile = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+    const minorProfile = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+
+    function correlate(a, b) {
+      const meanA = a.reduce((s, v) => s + v, 0) / a.length;
+      const meanB = b.reduce((s, v) => s + v, 0) / b.length;
+      let num = 0, denA = 0, denB = 0;
+      for (let i = 0; i < a.length; i++) {
+        num += (a[i] - meanA) * (b[i] - meanB);
+        denA += (a[i] - meanA) ** 2;
+        denB += (b[i] - meanB) ** 2;
+      }
+      return num / Math.sqrt(denA * denB || 1);
+    }
+
+    let bestKey = null, bestScore = -Infinity, bestMode = 'major';
+    for (let rotation = 0; rotation < 12; rotation++) {
+      const rotatedChroma = [...norm.slice(rotation), ...norm.slice(0, rotation)];
+      const majorScore = correlate(rotatedChroma, majorProfile);
+      const minorScore = correlate(rotatedChroma, minorProfile);
+      if (majorScore > bestScore) { bestScore = majorScore; bestKey = rotation; bestMode = 'major'; }
+      if (minorScore > bestScore) { bestScore = minorScore; bestKey = rotation; bestMode = 'minor'; }
+    }
+
+    const keyName = noteNames[bestKey];
+    return bestMode === 'major' ? `${keyName} Major` : `${keyName} Minor`;
+  }
+
+  // Step 3: 배지 발행 (실제 온체인 트랜잭션)
+  mintBtn.addEventListener('click', async () => {
+    if (!contract) {
+      showStatus('먼저 지갑을 연결해주세요.', 'error');
+      return;
+    }
+    try {
+      mintBtn.disabled = true;
+      mintBtn.textContent = '처리 중...';
+      showStatus('트랜잭션을 전송하는 중입니다. 메타마스크에서 승인해주세요.', 'info');
+
+      if (!lastAnalysis) {
+        showStatus('먼저 연주 파일을 업로드하고 분석을 완료해주세요.', 'error');
+        mintBtn.disabled = false;
+        return;
+      }
+
+      const diInfo = lastAnalysis.track === 'B' ? '/DI:confirmed' : '';
+      const recordURI = `Track:${lastAnalysis.track}${diInfo} / QualityPass:${lastAnalysis.qualityPass} / SNR:${lastAnalysis.snrDb}dB / File:${lastAnalysis.fileName} / BPM:${lastAnalysis.bpm}(${lastAnalysis.bpmSource || 'auto'}) / Key:${lastAnalysis.key} / Stability:${lastAnalysis.stability} / Duration:${lastAnalysis.duration} / ${new Date().toISOString()}`;
+      const tx = await contract.mintBadge(recordURI);
+
+      showStatus(`트랜잭션 전송됨. 컨펌 대기 중... <br/>Tx Hash: ${tx.hash}`, 'info');
+
+      const receipt = await tx.wait();
+
+      showStatus(
+        `🎉 배지 발행 완료! 메타마스크 자산 목록에서 확인하세요.<br/>
+         Tx Hash: ${receipt.transactionHash}<br/>
+         <a href="https://sepolia-explorer.giwa.io/tx/${receipt.transactionHash}" target="_blank" style="color:#7fb3ff;">익스플로러에서 보기 →</a>`,
+        'success'
+      );
+      mintBtn.textContent = '✅ 배지 발행 완료';
+    } catch (err) {
+      console.error(err);
+      showStatus('배지 발행 실패: ' + err.message, 'error');
+      mintBtn.disabled = false;
+      mintBtn.textContent = '다시 시도';
+    }
+  });
+</script>
+
+</body>
+</html>
