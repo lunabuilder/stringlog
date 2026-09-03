@@ -25,16 +25,25 @@
 
 ```
 .
-├── index.html          # 프론트엔드 (지갑 연결, 오디오 분석, 배지 발행)
+├── stringlog-react/    # 프론트엔드 (React + Vite, 지갑 연결·오디오 분석·배지 발행)
+├── index.html          # 프론트엔드 초기 버전 (vanilla JS, 참고용으로 보존)
 └── StringLogBadge.sol  # 스마트 컨트랙트 (Soulbound Token)
 ```
 
 ## Tech Stack
 
-- **Frontend**: Vanilla JS + Web Audio API + ethers.js (CDN 기반, 빌드 설정 없이 바로 실행 가능한 경량 구조로 의도적으로 구성함. Phase 2 이후 React/Vue 등으로 리팩토링 예정)
+- **Frontend**: React (Vite) + Web Audio API + ethers.js — npm 기반 빌드 구조로 이식 완료 (`stringlog-react/`)
 - **Contract**: Solidity (OpenZeppelin ERC-721 상속)
 - **오디오 분석**: BPM(web-audio-beat-detector), Key(Goertzel + Krumhansl-Schmuckler), 리듬 안정도(비트 간격 변동계수), 음질 참고 지표(SNR + 클리핑 감지) — 모두 브라우저 내에서 실행, 서버/외부 AI API 불필요
 
 ## 실행 방법
 
-`index.html`을 브라우저로 직접 열면 된다 (MetaMask 확장 프로그램 필요). 지갑 연결 시 GIWA Sepolia 네트워크가 자동으로 추가/전환된다.
+```bash
+cd stringlog-react
+npm install
+npm run dev
+```
+
+브라우저에서 `http://localhost:5173` 접속 (MetaMask 확장 프로그램 필요). 지갑 연결 시 GIWA Sepolia 네트워크가 자동으로 추가/전환된다.
+
+> 참고: 루트의 `index.html`은 리팩토링 이전 vanilla JS 버전으로, 브라우저에서 바로 열어도 동일하게 동작한다.
